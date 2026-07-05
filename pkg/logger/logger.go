@@ -16,20 +16,20 @@ import (
 type Logger interface {
 	Logger() *zap.Logger
 
-	Debug(args ...interface{})
-	Info(args ...interface{})
-	Warn(args ...interface{})
-	Error(args ...interface{})
-	Fatal(args ...interface{})
+	Debug(args ...any)
+	Info(args ...any)
+	Warn(args ...any)
+	Error(args ...any)
+	Fatal(args ...any)
 
-	Debugf(template string, args ...interface{})
-	Infof(template string, args ...interface{})
-	Warnf(template string, args ...interface{})
-	Errorf(template string, args ...interface{})
-	Fatalf(template string, args ...interface{})
+	Debugf(template string, args ...any)
+	Infof(template string, args ...any)
+	Warnf(template string, args ...any)
+	Errorf(template string, args ...any)
+	Fatalf(template string, args ...any)
 
-	Infow(msg string, keysAndValues ...interface{})
-	Errorw(msg string, keysAndValues ...interface{})
+	Infow(msg string, keysAndValues ...any)
+	Errorw(msg string, keysAndValues ...any)
 }
 
 // loggerImpl -.
@@ -114,61 +114,61 @@ func (l *loggerImpl) Logger() *zap.Logger {
 }
 
 // Debug -.
-func (l *loggerImpl) Debug(args ...interface{}) {
+func (l *loggerImpl) Debug(args ...any) {
 	l.sugar.Debug(args...)
 }
 
 // Info -.
-func (l *loggerImpl) Info(args ...interface{}) {
+func (l *loggerImpl) Info(args ...any) {
 	l.sugar.Info(args...)
 }
 
 // Warn -.
-func (l *loggerImpl) Warn(args ...interface{}) {
+func (l *loggerImpl) Warn(args ...any) {
 	l.sugar.Warn(args...)
 }
 
 // Error -.
-func (l *loggerImpl) Error(args ...interface{}) {
+func (l *loggerImpl) Error(args ...any) {
 	l.sugar.Error(args...)
 }
 
 // Fatal -.
-func (l *loggerImpl) Fatal(args ...interface{}) {
+func (l *loggerImpl) Fatal(args ...any) {
 	l.sugar.Fatal(args...)
 }
 
 // Debugf -.
-func (l *loggerImpl) Debugf(template string, args ...interface{}) {
+func (l *loggerImpl) Debugf(template string, args ...any) {
 	l.sugar.Debugf(template, args...)
 }
 
 // Infof -.
-func (l *loggerImpl) Infof(template string, args ...interface{}) {
+func (l *loggerImpl) Infof(template string, args ...any) {
 	l.sugar.Infof(template, args...)
 }
 
 // Warnf -.
-func (l *loggerImpl) Warnf(template string, args ...interface{}) {
+func (l *loggerImpl) Warnf(template string, args ...any) {
 	l.sugar.Warnf(template, args...)
 }
 
 // Errorf -.
-func (l *loggerImpl) Errorf(template string, args ...interface{}) {
+func (l *loggerImpl) Errorf(template string, args ...any) {
 	l.sugar.Errorf(template, args...)
 }
 
 // Fatalf -.
-func (l *loggerImpl) Fatalf(template string, args ...interface{}) {
+func (l *loggerImpl) Fatalf(template string, args ...any) {
 	l.sugar.Fatalf(template, args...)
 }
 
 // Infow -.
-func (l *loggerImpl) Infow(msg string, keysAndValues ...interface{}) {
+func (l *loggerImpl) Infow(msg string, keysAndValues ...any) {
 	l.sugar.Infow(msg, keysAndValues...)
 }
 
 // Errorw -.
-func (l *loggerImpl) Errorw(msg string, keysAndValues ...interface{}) {
+func (l *loggerImpl) Errorw(msg string, keysAndValues ...any) {
 	l.sugar.Errorw(msg, keysAndValues...)
 }

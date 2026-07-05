@@ -15,678 +15,60 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/api/v1/access-tokens": {
+        "/test": {
             "get": {
-                "description": "Retrieves access tokens owned by the authenticated user",
+                "description": "Returns a unified JSON response from the minimal template.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "AccessTokens"
+                    "Test"
                 ],
-                "summary": "Get self access tokens",
-                "operationId": "AccessTokenGetSelfTokens",
+                "summary": "Test endpoint",
                 "responses": {
                     "200": {
-                        "description": "List of access tokens",
+                        "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.AccessTokenListAPIResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "APIAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "description": "Creates a new access token resource",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "AccessTokens"
-                ],
-                "summary": "Create a new access token",
-                "operationId": "AccessTokenCreateOne",
-                "parameters": [
-                    {
-                        "description": "AccessToken data",
-                        "name": "data",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.AccessTokenCreateOneDto"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Post created successfully",
-                        "schema": {
-                            "$ref": "#/definitions/response.AccessTokenAPIResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request (invalid params)",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "APIAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/v1/access-tokens/{owner}": {
-            "get": {
-                "description": "Retrieves access tokens owned by the specified user",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "AccessTokens"
-                ],
-                "summary": "Get access tokens by owner",
-                "operationId": "AccessTokenGetByOwner",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Owner ID",
-                        "name": "owner",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "List of access tokens",
-                        "schema": {
-                            "$ref": "#/definitions/response.AccessTokenListAPIResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request (invalid ID)",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "APIAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/v1/auth/login": {
-            "get": {
-                "description": "Redirects the user to GitHub's OAuth2 login page for authentication",
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Redirect to GitHub OAuth2 login page",
-                "operationId": "AuthLogin",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "URL to redirect after successful login",
-                        "name": "redirect",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Preferred language",
-                        "name": "lang",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "302": {
-                        "description": "Redirects to GitHub OAuth2 login page"
-                    },
-                    "400": {
-                        "description": "Bad request (invalid params)",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
+                            "$ref": "#/definitions/response.APIResponse"
                         }
                     }
                 }
-            }
-        },
-        "/api/v1/auth/login-with-account": {
-            "post": {
-                "description": "Login with account",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Login with account",
-                "operationId": "AuthLoginWithAccount",
-                "parameters": [
-                    {
-                        "description": "Login data",
-                        "name": "data",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.AuthLoginWithAccountDto"
-                        }
-                    }
-                ],
-                "responses": {
-                    "302": {
-                        "description": "Redirect to login page",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request (invalid params)",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/posts": {
-            "post": {
-                "description": "Creates a new post resource",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Posts"
-                ],
-                "summary": "Create a new post",
-                "operationId": "PostCreateOne",
-                "parameters": [
-                    {
-                        "description": "Post data",
-                        "name": "data",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.PostCreateOneDto"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Post created successfully",
-                        "schema": {
-                            "$ref": "#/definitions/response.PostAPIResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request (invalid params)",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "APIAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/v1/posts/{id}": {
-            "get": {
-                "description": "Retrieve post information by given post ID",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Posts"
-                ],
-                "summary": "Get post by ID",
-                "operationId": "GetPostById",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Post ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successfully retrieved post",
-                        "schema": {
-                            "$ref": "#/definitions/response.PostAPIResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request (invalid ID)",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "404": {
-                        "description": "Post not found",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "APIAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/v1/users": {
-            "post": {
-                "description": "Creates a new user account",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Users"
-                ],
-                "summary": "Create a new user",
-                "operationId": "UserCreateOne",
-                "parameters": [
-                    {
-                        "description": "User data",
-                        "name": "data",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.UserGetByIdDto"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "User created successfully",
-                        "schema": {
-                            "$ref": "#/definitions/response.UserAPIResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request (invalid params)",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/users/{id}": {
-            "get": {
-                "description": "Retrieve user information by given user ID",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Users"
-                ],
-                "summary": "Get user by ID",
-                "operationId": "getUserById",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "User ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successfully retrieved user",
-                        "schema": {
-                            "$ref": "#/definitions/response.UserAPIResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request (invalid ID)",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "404": {
-                        "description": "User not found",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/errors.APIError"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "APIAuth": []
-                    }
-                ]
             }
         }
     },
     "definitions": {
-        "dto.AccessTokenCreateOneDto": {
-            "type": "object",
-            "required": [
-                "expireTime",
-                "name",
-                "owner"
-            ],
-            "properties": {
-                "expireTime": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "owner": {
-                    "type": "integer"
-                }
-            }
-        },
-        "dto.AuthLoginWithAccountDto": {
-            "type": "object",
-            "required": [
-                "email",
-                "password"
-            ],
-            "properties": {
-                "email": {
-                    "type": "string"
-                },
-                "password": {
-                    "type": "string",
-                    "maxLength": 32,
-                    "minLength": 12
-                },
-                "redirect_url": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.PostCreateOneDto": {
-            "type": "object",
-            "required": [
-                "category",
-                "content",
-                "title"
-            ],
-            "properties": {
-                "category": {
-                    "enum": [
-                        "Feed",
-                        "Story"
-                    ],
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/post.Category"
-                        }
-                    ]
-                },
-                "content": {
-                    "type": "string"
-                },
-                "title": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.UserGetByIdDto": {
-            "type": "object",
-            "required": [
-                "id"
-            ],
-            "properties": {
-                "id": {
-                    "type": "integer",
-                    "minimum": 1
-                }
-            }
-        },
-        "ent.AccessTokenEntity": {
-            "type": "object",
-            "properties": {
-                "createTime": {
-                    "type": "string"
-                },
-                "creator": {
-                    "type": "integer"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "owner": {
-                    "type": "integer"
-                },
-                "updateTime": {
-                    "type": "string"
-                }
-            }
-        },
-        "ent.PostEntity": {
-            "type": "object",
-            "properties": {
-                "category": {
-                    "$ref": "#/definitions/post.Category"
-                },
-                "content": {
-                    "type": "string"
-                },
-                "createTime": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "title": {
-                    "type": "string"
-                },
-                "updateTime": {
-                    "type": "string"
-                }
-            }
-        },
-        "ent.UserEntity": {
-            "type": "object",
-            "properties": {
-                "createTime": {
-                    "type": "string"
-                },
-                "email": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "posts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/ent.PostEntity"
-                    }
-                },
-                "updateTime": {
-                    "type": "string"
-                }
-            }
-        },
-        "errors.APIError": {
+        "response.APIResponse": {
             "type": "object",
             "properties": {
                 "code": {
-                    "type": "integer"
+                    "$ref": "#/definitions/response.Code"
                 },
-                "message": {
+                "data": {},
+                "msg": {
                     "type": "string"
                 }
             }
         },
-        "post.Category": {
-            "type": "string",
+        "response.Code": {
+            "type": "integer",
             "enum": [
-                "Feed",
-                "Story"
+                0,
+                40000,
+                40100,
+                40300,
+                40400,
+                40900,
+                50000
             ],
             "x-enum-varnames": [
-                "CategoryFeed",
-                "CategoryStory"
+                "CodeSuccess",
+                "CodeBadRequest",
+                "CodeUnauthorized",
+                "CodeForbidden",
+                "CodeNotFound",
+                "CodeConflict",
+                "CodeInternalError"
             ]
-        },
-        "response.AccessTokenAPIResponse": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "integer",
-                    "example": 200
-                },
-                "message": {
-                    "type": "string",
-                    "example": "success"
-                },
-                "payload": {
-                    "$ref": "#/definitions/ent.AccessTokenEntity"
-                }
-            }
-        },
-        "response.AccessTokenListAPIResponse": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "integer",
-                    "example": 200
-                },
-                "message": {
-                    "type": "string",
-                    "example": "success"
-                },
-                "payload": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/ent.AccessTokenEntity"
-                    }
-                }
-            }
-        },
-        "response.PostAPIResponse": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "integer",
-                    "example": 200
-                },
-                "message": {
-                    "type": "string",
-                    "example": "success"
-                },
-                "payload": {
-                    "$ref": "#/definitions/ent.PostEntity"
-                }
-            }
-        },
-        "response.UserAPIResponse": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "integer",
-                    "example": 200
-                },
-                "message": {
-                    "type": "string",
-                    "example": "success"
-                },
-                "payload": {
-                    "$ref": "#/definitions/ent.UserEntity"
-                }
-            }
-        }
-    },
-    "securityDefinitions": {
-        "APIAuth": {
-            "type": "apiKey",
-            "name": "app_cookie_name",
-            "in": "cookie"
-        },
-        "OpenAPIAuth": {
-            "type": "apiKey",
-            "name": "PRIVATE-TOKEN",
-            "in": "header"
         }
     }
 }`
@@ -694,11 +76,11 @@ const docTemplate = `{
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
-	Host:             "localhost:4000",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "Gin APP API",
-	Description:      "This is a sample server Petstore server.",
+	Host:             "",
+	BasePath:         "/api/v1",
+	Schemes:          []string{"http", "https"},
+	Title:            "echo-template API",
+	Description:      "Minimal Echo + Fx API template.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

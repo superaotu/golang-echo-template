@@ -1,135 +1,161 @@
-# gin-app
+# echo-template
 
-A production-ready starter template for building modular REST APIs in Go with **Gin** and **Uber Fx**.
+一个干净的 `Echo + Fx` Go API 模板。
 
-It gives you a clean structure and common backend tooling so you can focus on business logic.
+当前仓库刻意只保留一套最小骨架，没有数据库、Redis、JWT、OAuth2 或业务示例代码。默认只有一个演示模块 `test`，提供一个统一响应格式的演示接口：
 
-## ✨ Features
+- `GET /api/v1/test`
+- 返回：
 
-- Gin HTTP framework
-- Uber Fx dependency injection
-- Ent ORM + PostgreSQL
-- Redis integration
-- JWT authentication
-- Swagger (OpenAPI) docs
-- Docker and Docker Compose setup
-- Migration, test, lint, and mock workflows
-
-## 🧩 Architecture at a glance
-
-This project follows a modular, interface-first structure:
-
-```txt
-Controller -> Service -> Repository/Provider
+```json
+{
+  "code": 0,
+  "data": "echo-template is running",
+  "msg": "success"
+}
 ```
 
-- `internal/modules` contains domain modules (auth, user, post, etc.)
-- Modules expose interfaces to keep boundaries clean
-- Fx wires dependencies across modules
+详细使用说明见 [docs/TUTORIAL.md](docs/TUTORIAL.md)。
 
-## 📁 Project Structure
+## 特性
 
-```txt
-cmd/
-  app/                 # Application entrypoint
-internal/
-  config/              # Configuration
-  app/                 # Composition root; all modules/infrastructure are assembled here with Fx.
-  modules/             # Business modules (user, post, auth, ...)
-  router/              # Gin engine setup and API grouping (public vs private)
-  middleware/          # HTTP middlewares (auth, logging, cors, ...)
-  dto/                 # Data Transfer Objects (request/response models)
-  observability/       # Tracing, metrics, sentry modules
-  tasks/               # Async/background work (Asynq, cron).
-  rpc/                 # RabbitMQ RPC + gRPC wiring.
-pkg/
-  logger/              # Logger
-  postgres/            # PostgreSQL client
-  redis/               # Redis client
-  jwt/                 # JWT utilities
-  oauth2/              # OAuth2 (Github & Google)
-  rabbitmq/            # RabbitMQ RPC server/client
-  grpc/                # gRPC server/client
-ent/
-  schema/              # Ent schemas
-  migrate/             # Migration files
+- 基于 `github.com/labstack/echo/v5`
+- 使用 `go.uber.org/fx` 做依赖装配
+- 内置基础中间件：CORS、Request ID、请求日志、Recover、超时控制、统一错误响应
+- 默认统一响应结构：`{code,data,msg}`
+- `code` 使用业务码枚举，默认成功码为 `0`
+- 内置 Swagger UI
+- 保留清晰的模块拆分方式，适合继续扩展
+- 附带最基础的路由测试示例
+
+## 项目结构
+
+```text
+.
+├── cmd/app/                    # 启动入口
+├── config/                     # 环境变量配置
+├── docs/                       # Swagger 文档和使用教程
+├── internal/
+│   ├── app/                    # Fx 装配
+│   ├── middleware/             # 全局中间件
+│   ├── modules/
+│   │   ├── modules.go          # 模块汇总
+│   │   └── test/               # 最小示例模块
+│   └── router/                 # Echo 路由装配
+├── pkg/
+│   ├── errors/                 # API 错误结构
+│   ├── httpserver/             # HTTP Server 封装
+│   ├── logger/                 # 日志封装
+│   └── swaggerui/              # Swagger UI Handler
+└── scripts/bootstrap-template.sh
 ```
 
-## 🛠 Prerequisites
+## 快速开始
 
-- Go `>= 1.22`
-- Docker + Docker Compose
-- Make
-
-## 🚀 Quick start
-
-1. Create local environment file:
+### 1. 初始化环境变量
 
 ```bash
-cp .env.example .env
+make init-env
 ```
 
-2. Start required services:
-
-```bash
-make compose-up
-```
-
-3. Run the API:
+### 2. 本地启动
 
 ```bash
 make run
 ```
 
-## 🐳 Docker commands
+### 3. 验证接口
 
 ```bash
-make compose-up                  # Start base services
-make compose-up-all              # Start full stack
-make compose-up-integration-test # Start integration test stack
-make compose-down                # Stop and clean services
+curl http://localhost:8080/api/v1/test
 ```
 
-## 📑 API documentation
+预期返回：
 
-Generate Swagger docs:
+```json
+{
+  "code": 0,
+  "data": "echo-template is running",
+  "msg": "success"
+}
+```
+
+### 4. 查看 Swagger
+
+启动后访问：
+
+- `http://localhost:8080/swagger/index.html`
+
+## Docker 运行
 
 ```bash
-make swag-v1
+make init-env
+make compose-up
 ```
 
-Then open:
-
-```txt
-http://localhost:8080/swagger/index.html
-```
-
-## 🧪 Testing
+停止容器：
 
 ```bash
+make compose-down
+```
+
+## 常用命令
+
+```bash
+make init-env
+make deps
+make run
+make format
 make test
+make build
+make swag-v1
+make compose-up
+make compose-down
+make ls-deps
+make upgrade-deps
 ```
 
-## 🧬 Database workflow
+## 模板使用方式
+
+当前模块名已经是：
+
+```text
+echo-template
+```
+
+如果你基于这个模板创建新项目，可以执行：
 
 ```bash
-make schema-create User              # Create new Ent schema
-make ent-gen                         # Generate Ent code
-make migrate-create add_user_table   # Create migration
-make migrate-up                      # Apply migration
-make migrate-down                    # Roll back migration
+./scripts/bootstrap-template.sh github.com/your-org/your-app your-app
 ```
 
-## 🧰 Development utilities
+它会做两件事：
 
-```bash
-make format            # Go formatting
-make linter-golangci   # Lint checks
-make deps-audit        # Dependency vulnerability checks
-make mock              # Generate mocks
-make pre-commit        # Run local pre-commit checks
+1. 更新 `go.mod` 的 module 名
+2. 替换项目里旧的模块引用
+
+## 新增模块约定
+
+建议每个模块按下面的方式组织：
+
+```text
+internal/modules/<name>/
+├── <name>.module.go
+├── <name>.router.go
+└── <name>.controller.go
 ```
 
-## 📜 License
+然后把模块注册到：
 
-MIT
+- `internal/modules/modules.go`
+
+## 当前模板刻意不包含
+
+- 用户系统
+- OAuth2 登录
+- JWT 鉴权
+- MySQL / Redis
+- 自动迁移
+- CRUD 示例业务
+
+这些能力建议按你的实际项目再加，模板本身保持干净。

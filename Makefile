@@ -8,122 +8,60 @@ export
 endif
 
 BASE_STACK = docker compose -f docker-compose.yml
-INTEGRATION_TEST_STACK = $(BASE_STACK) -f docker-compose-integration-test.yml
-ALL_STACK = $(INTEGRATION_TEST_STACK)
+GO ?= go
+GOCACHE ?= $(CURDIR)/.tmp/gocache
+GO_RUN = mkdir -p $(GOCACHE) && GOCACHE=$(GOCACHE) $(GO)
 
-# HELP =================================================================================================================
-# This will output the help for each task
-# thanks to https://marmelab.com/blog/2016/02/29/auto-documented-makefile.html
 .PHONY: help
-
 help: ## Display this help screen
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z0-9_-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
 
-compose-up: ### Run docker compose (without backend and reverse proxy)
-	$(BASE_STACK) up --build -d db rabbitmq && docker compose logs -f
+##@ Docker
+compose-up: ## Start the app container
+	$(BASE_STACK) up --build -d app
 .PHONY: compose-up
 
-compose-up-all: ### Run docker compose (with backend and reverse proxy)
-	$(BASE_STACK) up --build -d
-.PHONY: compose-up-all
-
-compose-up-integration-test: ### Run docker compose with integration test
-	$(INTEGRATION_TEST_STACK) up --build --abort-on-container-exit --exit-code-from integration-test
-.PHONY: compose-up-integration-test
-
-compose-down: ### Down docker compose
-	$(ALL_STACK) down --remove-orphans
+compose-down: ## Stop docker compose services
+	$(BASE_STACK) down --remove-orphans
 .PHONY: compose-down
 
-swag-v1: ### swag init
-	swag init -g internal/router/router.go
-.PHONY: swag-v1
+##@ Development
+init-env: ## Copy .env.example to .env when missing
+	@test -f .env || cp .env.example .env
+.PHONY: init-env
 
-proto-v1: ### generate source files from proto
-	protoc --go_out=. \
-		--go_opt=paths=source_relative \
-		--go-grpc_out=. \
-		--go-grpc_opt=paths=source_relative \
-		docs/proto/v1/*.proto
-.PHONY: proto-v1
-
-deps: ### deps tidy + verify
-	go mod tidy && go mod verify
+deps: ## Download and verify Go dependencies
+	$(GO_RUN) mod download
+	$(GO_RUN) mod verify
 .PHONY: deps
 
-deps-audit: ### check dependencies vulnerabilities
-	govulncheck ./...
-.PHONY: deps-audit
-
-format: ### Run code formatter
-	gofumpt -l -w .
-	gci write . --skip-generated -s standard -s default
-.PHONY: format
-
-run: deps swag-v1 ### swag run for API v1
-	go mod download && \
-	CGO_ENABLED=0 go run ./cmd/app
+run: ## Run the application
+	$(GO_RUN) run ./cmd/app
 .PHONY: run
 
-run-with-migrate: deps swag-v1 ### swag run for API v1
-	go mod download && \
-	CGO_ENABLED=0 go run -tags migrate ./cmd/app
-.PHONY: run-with-migrate
+format: ## Run gofmt on the project
+	$(GO_RUN) fmt ./...
+.PHONY: format
 
-docker-rm-volume: ### remove docker volume
-	docker volume rm gin-app_pg-data
-.PHONY: docker-rm-volume
-
-linter-golangci: ### check by golangci linter
-	golangci-lint run
-.PHONY: linter-golangci
-
-linter-dotenv: ### check by dotenv linter
-	dotenv-linter
-.PHONY: linter-dotenv
-
-test: ### run test
-	go test -v -race -covermode atomic -coverprofile=coverage.txt ./internal/...
+test: ## Run Go tests
+	$(GO_RUN) test -v ./...
 .PHONY: test
 
-mock: ### run mockgen
-	mockgen -source ./internal/modules/user/user.repository.go -package user_test > ./internal/modules/user/mocks_user_repo_test.go
-	mockgen -source ./pkg/jwt/jwt.go -package user_test > ./internal/modules/user/mocks_jwt_test.go
-.PHONY: mock
+build: ## Build the application binary
+	$(GO_RUN) build -o ./bin/app ./cmd/app
+.PHONY: build
 
-schema-create: ### create ent schema
-	go run -mod=mod entgo.io/ent/cmd/ent new '$(word 2,$(MAKECMDGOALS))'
-.PHONY: schema-create
+##@ Docs
+swag-v1: ## Generate Swagger docs
+	$(GO_RUN) run github.com/swaggo/swag/cmd/swag@v1.16.6 init -d internal/router,internal/modules/test,pkg/response -g router.go -o docs
+.PHONY: swag-v1
 
-ent-gen: ### generate ent code
-	go generate ./ent
-.PHONY: ent-gen
-
-migrate-create:  ### create new migration
-	go run -mod=mod ent/migrate/main.go '$(word 2,$(MAKECMDGOALS))'
-.PHONY: migrate-create
-
-migrate-up: ### migration up
-	migrate -path ent/migrate/migrations -database '$(PG_URL)?sslmode=disable' up
-.PHONY: migrate-up
-
-migrate-down: ### migration down
-	migrate -path ent/migrate/migrations -database '$(PG_URL)?sslmode=disable' down 1
-.PHONY: migrate-down
-
-ls-deps: ### list outdated dependencies
-	go list -m -u all
+##@ Utilities
+ls-deps: ## List outdated dependencies
+	$(GO_RUN) list -m -u all
 .PHONY: ls-deps
 
-upgrade-deps: ### upgrade dependencies to latest minor/patch versions
-	go get -u ./...
-	go mod tidy
+upgrade-deps: ## Upgrade dependencies and tidy the module file
+	$(GO_RUN) get -u ./...
+	$(GO_RUN) mod tidy
 .PHONY: upgrade-deps
-
-bin-deps: ### install tools
-	go install tool
-	go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate
-.PHONY: bin-deps
-
-pre-commit: swag-v1 format linter-golangci ### run pre-commit
-.PHONY: pre-commit

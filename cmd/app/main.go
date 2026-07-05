@@ -3,8 +3,8 @@ package main
 import (
 	"log"
 
-	"github.com/1111mp/gin-app/config"
-	"github.com/1111mp/gin-app/internal/app"
+	"echo-template/config"
+	"echo-template/internal/app"
 )
 
 func main() {

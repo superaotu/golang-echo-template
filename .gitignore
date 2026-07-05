@@ -29,3 +29,5 @@ vendor/
 coverage.txt
 
 tempo-data/
+
+.tmp

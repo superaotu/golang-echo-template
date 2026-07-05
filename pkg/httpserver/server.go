@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gin-gonic/gin"
+	"github.com/labstack/echo/v5"
 )
 
 const (
@@ -33,10 +33,8 @@ type serverImpl struct {
 }
 
 // New -.
-func New(handler *gin.Engine, opts ...Option) Server {
-
+func New(handler *echo.Echo, opts ...Option) Server {
 	s := &serverImpl{
-		srv:             nil,
 		Address:         _defaultAddr,
 		readTimeout:     _defaultReadTimeout,
 		writeTimeout:    _defaultWriteTimeout,

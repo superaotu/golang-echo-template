@@ -1,17 +1,14 @@
 package httpserver
 
-import (
-	"net"
-	"time"
-)
+import "time"
 
-// option -.
+// Option -.
 type Option func(*serverImpl)
 
 // Port -.
 func Port(port string) Option {
 	return func(s *serverImpl) {
-		s.Address = net.JoinHostPort("0.0.0.0", port)
+		s.Address = ":" + port
 	}
 }
 
