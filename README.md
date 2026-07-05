@@ -1,8 +1,8 @@
 # echo-template
 
-一个干净的 `Echo + Fx` Go API 模板。
+一个干净的 `Echo + Fx` Go API 模板，内置可选的 Redis 基础能力。
 
-当前仓库刻意只保留一套最小骨架，没有数据库、Redis、JWT、OAuth2 或业务示例代码。默认只有一个演示模块 `test`，提供一个统一响应格式的演示接口：
+当前仓库刻意只保留一套最小骨架，没有数据库、JWT、OAuth2 或复杂业务示例代码。默认只有一个演示模块 `test`，提供一个统一响应格式的演示接口：
 
 - `GET /api/v1/test`
 - 返回：
@@ -25,6 +25,7 @@
 - 默认统一响应结构：`{code,data,msg}`
 - `code` 使用业务码枚举，默认成功码为 `0`
 - 内置 Swagger UI
+- 内置可选 Redis 连接与缓存抽象
 - 保留清晰的模块拆分方式，适合继续扩展
 - 附带最基础的路由测试示例
 
@@ -40,12 +41,14 @@
 │   ├── middleware/             # 全局中间件
 │   ├── modules/
 │   │   ├── modules.go          # 模块汇总
-│   │   └── test/               # 最小示例模块
+│   │   └── test/               # 业务最小示例模块，比如用户模块
 │   └── router/                 # Echo 路由装配
 ├── pkg/
+│   ├── cache/                  # 缓存接口与 Redis 实现
 │   ├── errors/                 # API 错误结构
 │   ├── httpserver/             # HTTP Server 封装
 │   ├── logger/                 # 日志封装
+│   ├── redis/                  # Redis 连接与生命周期管理
 │   └── swaggerui/              # Swagger UI Handler
 └── scripts/bootstrap-template.sh
 ```
@@ -63,6 +66,15 @@ make init-env
 ```bash
 make run
 ```
+
+如果你希望本地同时启用 Redis，先确保本机已有 Redis 服务，然后把 `.env` 里的：
+
+```env
+REDIS_ENABLED=true
+REDIS_ADDR=localhost:6379
+```
+
+配好再启动。
 
 ### 3. 验证接口
 
@@ -92,6 +104,13 @@ curl http://localhost:8080/api/v1/test
 make init-env
 make compose-up
 ```
+
+`docker-compose.yml` 会同时启动：
+
+- `app`
+- `redis`
+
+容器内应用会自动连接 `redis:6379`。
 
 停止容器：
 
@@ -149,12 +168,34 @@ internal/modules/<name>/
 
 - `internal/modules/modules.go`
 
+## Redis 使用约定
+
+Redis 相关能力拆成两层：
+
+- `pkg/redis`：管理连接、健康检查、关闭
+- `pkg/cache`：对业务暴露更窄的缓存接口
+
+建议业务模块依赖 `cache.Cache`，而不是直接在 controller 或 service 里操作底层 `*redis.Client`。
+
+当前环境变量如下：
+
+```env
+REDIS_ENABLED=false
+REDIS_ADDR=localhost:6379
+REDIS_PASSWORD=
+REDIS_DB=0
+REDIS_DIAL_TIMEOUT=3s
+REDIS_READ_TIMEOUT=2s
+REDIS_WRITE_TIMEOUT=2s
+REDIS_HOST_PORT=6379
+```
+
 ## 当前模板刻意不包含
 
 - 用户系统
 - OAuth2 登录
 - JWT 鉴权
-- MySQL / Redis
+- MySQL
 - 自动迁移
 - CRUD 示例业务
 

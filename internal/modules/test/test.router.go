@@ -7,4 +7,6 @@ func RegisterRoutes(
 	controller *Controller,
 ) {
 	router.API.GET("/test", controller.Hello)
+	router.API.GET("/test/:id", controller.GetItem)
+	router.API.GET("/test/list", controller.ListItems)
 }

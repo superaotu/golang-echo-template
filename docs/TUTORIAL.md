@@ -66,6 +66,14 @@ HTTP_ALLOW_ORIGINS=http://localhost:3000,http://localhost:8080
 LOG_DIR=/tmp/logs
 LOG_LEVEL=debug
 
+REDIS_ENABLED=false
+REDIS_ADDR=localhost:6379
+REDIS_PASSWORD=
+REDIS_DB=0
+REDIS_DIAL_TIMEOUT=3s
+REDIS_READ_TIMEOUT=2s
+REDIS_WRITE_TIMEOUT=2s
+
 SWAGGER_ENABLED=true
 ```
 
@@ -73,6 +81,13 @@ SWAGGER_ENABLED=true
 
 ```bash
 make run
+```
+
+如果你想在本地启用 Redis，把 `.env` 改成：
+
+```env
+REDIS_ENABLED=true
+REDIS_ADDR=localhost:6379
 ```
 
 启动后访问：
@@ -109,7 +124,12 @@ make compose-up
 make compose-down
 ```
 
-这个最小模板的 `docker-compose.yml` 只启动应用本身，不再附带 MySQL、Redis 之类的依赖。
+当前模板的 `docker-compose.yml` 会启动：
+
+- 应用服务 `app`
+- Redis 服务 `redis`
+
+容器内应用默认连 `redis:6379`，不需要你额外改地址。
 
 ## 7. 先看哪些文件
 
@@ -122,6 +142,11 @@ make compose-down
 5. `internal/router/api/router.go`
 6. `internal/modules/modules.go`
 7. `internal/modules/test/`
+
+如果你要接 Redis，也建议顺手看：
+
+8. `pkg/redis/`
+9. `pkg/cache/`
 
 ## 8. 模块怎么加
 
@@ -170,7 +195,35 @@ var Module = fx.Module(
 
 - `internal/modules/modules.go`
 
-## 9. Swagger 怎么更新
+## 9. Redis 怎么接到业务里
+
+模板里把 Redis 拆成了两层：
+
+- `pkg/redis`：只负责连接、Ping、关闭
+- `pkg/cache`：只负责缓存接口和 Redis 实现
+
+这样业务模块尽量只依赖 `cache.Cache`，而不是直接依赖底层客户端。
+
+如果你后面有一个 `order` 模块，需要缓存订单摘要，可以在构造函数里注入：
+
+```go
+type Controller struct {
+	cache cache.Cache
+}
+
+func NewController(cache cache.Cache) *Controller {
+	return &Controller{cache: cache}
+}
+```
+
+这样模块更清楚：
+
+- 配置在 `config`
+- 连接在 `pkg/redis`
+- 缓存抽象在 `pkg/cache`
+- 业务消费在 `internal/modules/...`
+
+## 10. Swagger 怎么更新
 
 接口注释写好后执行：
 
@@ -184,7 +237,7 @@ make swag-v1
 - `docs/swagger.json`
 - `docs/swagger.yaml`
 
-## 10. 测试怎么写
+## 11. 测试怎么写
 
 模板里已经保留了一个最基础的路由测试示例，你可以照着这个方式为新模块补测试。
 
@@ -194,7 +247,7 @@ make swag-v1
 make test
 ```
 
-## 11. 常用命令
+## 12. 常用命令
 
 ```bash
 make init-env
@@ -208,7 +261,7 @@ make compose-up
 make compose-down
 ```
 
-## 12. 什么时候再把数据库、鉴权加回来
+## 13. 什么时候再把数据库、鉴权加回来
 
 建议在下面这些时机再逐步接入：
 
