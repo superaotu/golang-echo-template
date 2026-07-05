@@ -10,6 +10,7 @@ import (
 	api_router "echo-template/internal/router/api"
 	"echo-template/pkg/httpserver"
 	"echo-template/pkg/logger"
+
 	"github.com/labstack/echo/v5"
 	"go.uber.org/fx"
 )
@@ -17,9 +18,7 @@ import (
 // Run creates objects via constructors.
 func Run(cfg config.Config) {
 	fx.New(
-		fx.Supply(
-			fx.Annotate(cfg, fx.As(new(config.Config))),
-		),
+		fx.Supply(cfg),
 
 		fx.Provide(
 			func(cfg config.Config) logger.Logger {

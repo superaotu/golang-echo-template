@@ -4,12 +4,25 @@ import (
 	testmodule "echo-template/internal/modules/test"
 	"echo-template/pkg/cache"
 	pkgredis "echo-template/pkg/redis"
+
 	"go.uber.org/fx"
 )
 
-var APIModule = fx.Module(
-	"api",
+// InfraModules 汇聚基础设施层模块（与业务无关的通用能力）。
+// 新增基础设施模块时在此添加。
+var InfraModules = fx.Options(
 	pkgredis.Module,
 	cache.Module,
+)
+
+// BusinessModules 汇聚业务模块。
+// 新增业务模块时在此添加。
+var BusinessModules = fx.Options(
 	testmodule.Module,
+)
+
+// APIModule 是整个应用的顶层模块，组合基础设施与业务。
+var APIModule = fx.Options(
+	InfraModules,
+	BusinessModules,
 )
