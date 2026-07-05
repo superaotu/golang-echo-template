@@ -3,6 +3,7 @@ package modules
 import (
 	testmodule "echo-template/internal/modules/test"
 	"echo-template/pkg/cache"
+	pkgdb "echo-template/pkg/gorm"
 	pkgredis "echo-template/pkg/redis"
 
 	"go.uber.org/fx"
@@ -12,6 +13,7 @@ import (
 // 新增基础设施模块时在此添加。
 var InfraModules = fx.Options(
 	pkgredis.Module,
+	pkgdb.Module,
 	cache.Module,
 )
 
