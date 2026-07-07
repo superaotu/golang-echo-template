@@ -2,6 +2,7 @@ package modules
 
 import (
 	testmodule "echo-template/internal/modules/test"
+	usermodule "echo-template/internal/modules/user"
 	"echo-template/pkg/cache"
 	pkgdb "echo-template/pkg/gorm"
 	pkgredis "echo-template/pkg/redis"
@@ -21,6 +22,7 @@ var InfraModules = fx.Options(
 // 新增业务模块时在此添加。
 var BusinessModules = fx.Options(
 	testmodule.Module,
+	usermodule.Module,
 )
 
 // APIModule 是整个应用的顶层模块，组合基础设施与业务。
