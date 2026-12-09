@@ -2,6 +2,7 @@ package gorm
 
 import (
 	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 )
@@ -30,10 +31,15 @@ func NewClient(cfg Config, dialector gorm.Dialector) (Client, error) {
 	if !cfg.Enabled {
 		return &disabledClient{}, nil
 	}
+	if strings.TrimSpace(cfg.DSN) == "" {
+		return nil, fmt.Errorf("gorm - DB_DSN is required when DB_ENABLED=true")
+	}
 
 	db, err := gorm.Open(dialector, &gorm.Config{
 		SkipDefaultTransaction: true,
 		PrepareStmt:            true,
+		// 把驱动错误翻译成 gorm.ErrDuplicatedKey 等，便于业务层判断。
+		TranslateError: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("gorm - open failed: %w", err)

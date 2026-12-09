@@ -44,7 +44,7 @@ func registerLifecycle(
 
 	lc.Append(fx.Hook{
 		OnStart: func(ctx context.Context) error {
-			log.Infof("gorm - connecting to %s (%s)", cfg.DSN, cfg.Driver)
+			log.Infof("gorm - connecting driver=%s", cfg.Driver)
 
 			sqlDB, err := client.Native().DB()
 			if err != nil {

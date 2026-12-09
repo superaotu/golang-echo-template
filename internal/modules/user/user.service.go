@@ -10,9 +10,10 @@ import (
 	"time"
 
 	appErrors "echo-template/pkg/errors"
+	pkgdb "echo-template/pkg/gorm"
+	"echo-template/pkg/response"
 
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/gorm"
 )
 
 // Service 是用户模块业务层。
@@ -28,9 +29,6 @@ func (s *Service) GetUserInfo(ctx context.Context, id uint) (*UserInfoResponse, 
 	user, err := s.repo.GetUserByID(ctx, id)
 	if err != nil {
 		return nil, err
-	}
-	if user == nil {
-		return nil, appErrors.ErrNotFound
 	}
 
 	resp := toUserInfoResponse(*user)
@@ -77,7 +75,7 @@ func (s *Service) CreateUser(ctx context.Context, req CreateUserRequest) (*Creat
 		return nil, err
 	}
 	if existingUser != nil {
-		return nil, appErrors.NewAPIError(http.StatusConflict, 40001, "username already exists")
+		return nil, appErrors.NewAPIError(http.StatusConflict, response.CodeConflict, "username already exists")
 	}
 
 	if err := s.ensureOptionalAuthUnique(ctx, AuthTypeMobile, req.Mobile, 0, "mobile already exists"); err != nil {
@@ -146,10 +144,10 @@ func (s *Service) CreateUser(ctx context.Context, req CreateUserRequest) (*Creat
 		})
 	}
 
-	if err := s.repo.WithTx(ctx, func(tx *gorm.DB) error {
-		return s.repo.CreateUserTx(ctx, tx, user, auths)
+	if err := s.repo.WithTx(ctx, func(ctx context.Context) error {
+		return s.repo.CreateUser(ctx, user, auths)
 	}); err != nil {
-		return nil, err
+		return nil, wrapWriteError(err)
 	}
 
 	return &CreateUserResponse{ID: user.ID}, nil
@@ -157,18 +155,14 @@ func (s *Service) CreateUser(ctx context.Context, req CreateUserRequest) (*Creat
 
 func (s *Service) UpdateUserInfo(ctx context.Context, req UpdateUserInfoRequest) error {
 	if req.ID == 0 {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40000, "id is required")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "id is required")
 	}
 	if req.Gender < 0 || req.Gender > 2 {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40000, "gender is invalid")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "gender is invalid")
 	}
 
-	user, err := s.repo.GetUserByID(ctx, req.ID)
-	if err != nil {
+	if _, err := s.repo.GetUserByID(ctx, req.ID); err != nil {
 		return err
-	}
-	if user == nil {
-		return appErrors.ErrNotFound
 	}
 
 	if err := s.ensureOptionalAuthUnique(ctx, AuthTypeMobile, req.Mobile, req.ID, "mobile already exists"); err != nil {
@@ -203,36 +197,32 @@ func (s *Service) UpdateUserInfo(ctx context.Context, req UpdateUserInfoRequest)
 		"remark":     strings.TrimSpace(req.Remark),
 	}
 
-	return s.repo.WithTx(ctx, func(tx *gorm.DB) error {
-		if err := s.repo.UpdateUserFieldsTx(ctx, tx, req.ID, updates); err != nil {
+	return wrapWriteError(s.repo.WithTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.UpdateUserFields(ctx, req.ID, updates); err != nil {
 			return err
 		}
 
-		if err := s.syncOptionalAuthTx(ctx, tx, req.ID, AuthTypeMobile, strings.TrimSpace(req.Mobile), usernameAuth); err != nil {
+		if err := s.syncOptionalAuth(ctx, req.ID, AuthTypeMobile, strings.TrimSpace(req.Mobile), usernameAuth); err != nil {
 			return err
 		}
-		if err := s.syncOptionalAuthTx(ctx, tx, req.ID, AuthTypeEmail, strings.TrimSpace(req.Email), usernameAuth); err != nil {
+		if err := s.syncOptionalAuth(ctx, req.ID, AuthTypeEmail, strings.TrimSpace(req.Email), usernameAuth); err != nil {
 			return err
 		}
 
 		return nil
-	})
+	}))
 }
 
 func (s *Service) UpdateUserStatus(ctx context.Context, req UpdateUserStatusRequest) error {
 	if req.ID == 0 {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40000, "id is required")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "id is required")
 	}
 	if req.Status != UserStatusActive && req.Status != UserStatusDisabled && req.Status != UserStatusDeleted {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40000, "status is invalid")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "status is invalid")
 	}
 
-	user, err := s.repo.GetUserByID(ctx, req.ID)
-	if err != nil {
+	if _, err := s.repo.GetUserByID(ctx, req.ID); err != nil {
 		return err
-	}
-	if user == nil {
-		return appErrors.ErrNotFound
 	}
 
 	authStatus := UserStatusActive
@@ -240,28 +230,24 @@ func (s *Service) UpdateUserStatus(ctx context.Context, req UpdateUserStatusRequ
 		authStatus = UserStatusDisabled
 	}
 
-	return s.repo.WithTx(ctx, func(tx *gorm.DB) error {
-		if err := s.repo.UpdateUserFieldsTx(ctx, tx, req.ID, map[string]any{"status": req.Status}); err != nil {
+	return wrapWriteError(s.repo.WithTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.UpdateUserFields(ctx, req.ID, map[string]any{"status": req.Status}); err != nil {
 			return err
 		}
-		return s.repo.UpdateUserAuthsStatusTx(ctx, tx, req.ID, authStatus)
-	})
+		return s.repo.UpdateUserAuthsStatus(ctx, req.ID, authStatus)
+	}))
 }
 
 func (s *Service) ResetUserPassword(ctx context.Context, req ResetUserPasswordRequest) error {
 	if req.ID == 0 {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40000, "id is required")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "id is required")
 	}
 	if len(strings.TrimSpace(req.Password)) < 6 {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40003, "password must be at least 6 characters")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodePasswordInvalid, "password must be at least 6 characters")
 	}
 
-	user, err := s.repo.GetUserByID(ctx, req.ID)
-	if err != nil {
+	if _, err := s.repo.GetUserByID(ctx, req.ID); err != nil {
 		return err
-	}
-	if user == nil {
-		return appErrors.ErrNotFound
 	}
 
 	passwordSalt, passwordHash, err := hashPassword(req.Password)
@@ -269,47 +255,51 @@ func (s *Service) ResetUserPassword(ctx context.Context, req ResetUserPasswordRe
 		return err
 	}
 
-	return s.repo.WithTx(ctx, func(tx *gorm.DB) error {
-		return s.repo.UpdateUserAuthsPasswordTx(ctx, tx, req.ID, passwordHash, passwordSalt)
-	})
+	return wrapWriteError(s.repo.WithTx(ctx, func(ctx context.Context) error {
+		return s.repo.UpdateUserAuthsPassword(ctx, req.ID, passwordHash, passwordSalt)
+	}))
 }
 
 func (s *Service) DeleteUser(ctx context.Context, req DeleteUserRequest) error {
 	if req.ID == 0 {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40000, "id is required")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "id is required")
 	}
 
-	user, err := s.repo.GetUserByID(ctx, req.ID)
-	if err != nil {
+	if _, err := s.repo.GetUserByID(ctx, req.ID); err != nil {
 		return err
 	}
-	if user == nil {
-		return appErrors.ErrNotFound
-	}
 
-	return s.repo.WithTx(ctx, func(tx *gorm.DB) error {
-		if err := s.repo.UpdateUserFieldsTx(ctx, tx, req.ID, map[string]any{"status": UserStatusDeleted}); err != nil {
+	return wrapWriteError(s.repo.WithTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.UpdateUserFields(ctx, req.ID, map[string]any{"status": UserStatusDeleted}); err != nil {
 			return err
 		}
-		if err := s.repo.UpdateUserAuthsStatusTx(ctx, tx, req.ID, UserStatusDisabled); err != nil {
+		if err := s.repo.UpdateUserAuthsStatus(ctx, req.ID, UserStatusDisabled); err != nil {
 			return err
 		}
-		if err := s.repo.SoftDeleteUserTx(ctx, tx, req.ID); err != nil {
+		if err := s.repo.SoftDeleteUser(ctx, req.ID); err != nil {
 			return err
 		}
-		return s.repo.SoftDeleteUserAuthsTx(ctx, tx, req.ID)
-	})
+		return s.repo.SoftDeleteUserAuths(ctx, req.ID)
+	}))
+}
+
+// wrapWriteError 把唯一键冲突转成 409，避免并发写入时返回 500。
+func wrapWriteError(err error) error {
+	if pkgdb.IsDuplicateKey(err) {
+		return appErrors.ErrConflict
+	}
+	return err
 }
 
 func validateCreateUserRequest(req CreateUserRequest) error {
 	if strings.TrimSpace(req.Username) == "" {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40000, "username is required")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "username is required")
 	}
 	if len(strings.TrimSpace(req.Password)) < 6 {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40003, "password must be at least 6 characters")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodePasswordInvalid, "password must be at least 6 characters")
 	}
 	if req.Gender < 0 || req.Gender > 2 {
-		return appErrors.NewAPIError(http.StatusBadRequest, 40000, "gender is invalid")
+		return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "gender is invalid")
 	}
 	return nil
 }
@@ -325,15 +315,15 @@ func (s *Service) ensureOptionalAuthUnique(ctx context.Context, authType int8, a
 		return err
 	}
 	if exists {
-		return appErrors.NewAPIError(http.StatusConflict, 40900, message)
+		return appErrors.NewAPIError(http.StatusConflict, response.CodeConflict, message)
 	}
 
 	return nil
 }
 
-func (s *Service) syncOptionalAuthTx(ctx context.Context, tx *gorm.DB, userID uint, authType int8, authKey string, sourceAuth *UserAuth) error {
+func (s *Service) syncOptionalAuth(ctx context.Context, userID uint, authType int8, authKey string, sourceAuth *UserAuth) error {
 	if authKey == "" {
-		return s.repo.DeleteUserAuthByTypeTx(ctx, tx, userID, authType)
+		return s.repo.DeleteUserAuthByType(ctx, userID, authType)
 	}
 
 	auth := &UserAuth{
@@ -345,7 +335,7 @@ func (s *Service) syncOptionalAuthTx(ctx context.Context, tx *gorm.DB, userID ui
 		IsPrimary:    false,
 		Status:       sourceAuth.Status,
 	}
-	return s.repo.UpsertUserAuthTx(ctx, tx, auth)
+	return s.repo.UpsertUserAuth(ctx, auth)
 }
 
 func parseBirthday(value string) (*time.Time, error) {

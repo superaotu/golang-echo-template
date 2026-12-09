@@ -1,118 +1,83 @@
 # echo-template
 
-一个干净的 `Echo + Fx` Go API 模板，内置可选的 Redis 基础能力。
+一个可直接开工的 `Echo + Fx` Go API 模板。默认只依赖环境变量就能启动；Redis 和 MySQL 都是可选能力。
 
-当前仓库刻意只保留一套最小骨架，没有数据库、JWT、OAuth2 或复杂业务示例代码。默认只有一个演示模块 `test`，提供一个统一响应格式的演示接口：
+## 现在有什么
 
-- `GET /api/v1/test`
-- 返回：
+- Echo HTTP 服务、Fx 装配、统一响应 `{code,data,msg}`
+- 全局中间件：Request ID、CORS、访问日志、Recover、请求超时、统一错误处理
+- 可选 Redis 与缓存接口 `cache.Cache`
+- 可选 GORM，支持 `mysql` / `postgres` / `sqlite`
+- 示例模块 `test`：缓存和 GORM 的最小用法
+- 示例模块 `user`：用户与登录凭证的 CRUD，演示事务、软删除和业务错误
+- `GET /health`、`GET /ready`
+- Swagger UI
+- Docker Compose：app + Redis + MySQL
 
-```json
-{
-  "code": 0,
-  "data": "echo-template is running",
-  "msg": "success"
-}
-```
+业务码约定：
 
-详细使用说明见 [docs/TUTORIAL.md](docs/TUTORIAL.md)。
-
-## 特性
-
-- 基于 `github.com/labstack/echo/v5`
-- 使用 `go.uber.org/fx` 做依赖装配
-- 内置基础中间件：CORS、Request ID、请求日志、Recover、超时控制、统一错误响应
-- 默认统一响应结构：`{code,data,msg}`
-- `code` 使用业务码枚举，默认成功码为 `0`
-- 内置 Swagger UI
-- 内置可选 Redis 连接与缓存抽象
-- 保留清晰的模块拆分方式，适合继续扩展
-- 附带最基础的路由测试示例
+| code | 含义 |
+| --- | --- |
+| 0 | 成功 |
+| 40000 | 参数错误 |
+| 40003 | 密码不符合策略 |
+| 40100 | 未认证 |
+| 40300 | 无权限 |
+| 40400 | 资源不存在 |
+| 40900 | 资源冲突 |
+| 50000 | 内部错误 |
+| 50300 | 依赖未启用或不可用 |
+| 50400 | 请求超时 |
 
 ## 项目结构
 
 ```text
 .
-├── cmd/app/                    # 启动入口
-├── config/                     # 环境变量配置
-├── docs/                       # Swagger 文档和使用教程
+├── cmd/app/                 # 启动入口
+├── config/                  # 应用配置
+├── docs/sql/                # MySQL 初始化脚本
 ├── internal/
-│   ├── app/                    # Fx 装配
-│   ├── middleware/             # 全局中间件
-│   ├── modules/
-│   │   ├── modules.go          # 模块汇总
-│   │   └── test/               # 业务最小示例模块，比如用户模块
-│   └── router/                 # Echo 路由装配
-├── pkg/
-│   ├── cache/                  # 缓存接口与 Redis 实现
-│   ├── errors/                 # API 错误结构
-│   ├── httpserver/             # HTTP Server 封装
-│   ├── logger/                 # 日志封装
-│   ├── redis/                  # Redis 连接与生命周期管理
-│   └── swaggerui/              # Swagger UI Handler
-└── scripts/bootstrap-template.sh
+│   ├── app/                 # Fx 装配与 HTTP 生命周期
+│   ├── middleware/          # 统一错误处理
+│   ├── modules/             # health、test、user
+│   └── router/              # Echo 与 /api/v1
+└── pkg/                     # cache、errors、gorm、logger、redis、response
 ```
 
 ## 快速开始
 
-### 1. 初始化环境变量
-
 ```bash
 make init-env
-```
-
-### 2. 本地启动
-
-```bash
 make run
 ```
 
-如果你希望本地同时启用 Redis，先确保本机已有 Redis 服务，然后把 `.env` 里的：
-
-```env
-REDIS_ENABLED=true
-REDIS_ADDR=localhost:6379
-```
-
-配好再启动。
-
-### 3. 验证接口
-
 ```bash
+curl http://localhost:8080/health
 curl http://localhost:8080/api/v1/test
 ```
 
-预期返回：
+Swagger：`http://localhost:8080/swagger/index.html`
 
-```json
-{
-  "code": 0,
-  "data": "echo-template is running",
-  "msg": "success"
-}
+默认 `DB_ENABLED=false`、`REDIS_ENABLED=false`。这时 `/ready` 仍返回成功，并把依赖标记为 `disabled`；用户接口会返回 `503 / 50300`。生产环境建议设置 `READY_REQUIRE_DEPENDENCIES=true`，让被关闭的依赖直接判定为未就绪，避免误配通过就绪检查。
+
+本地打开 MySQL 时，在 `.env` 中设置：
+
+```env
+DB_ENABLED=true
+DB_DRIVER=mysql
+DB_DSN=app:app@tcp(127.0.0.1:3306)/app?charset=utf8mb4&parseTime=true&loc=Local
 ```
 
-### 4. 查看 Swagger
+表结构见 `docs/sql/`。模板不在启动时自动迁移。
 
-启动后访问：
-
-- `http://localhost:8080/swagger/index.html`
-
-## Docker 运行
+## Docker
 
 ```bash
 make init-env
 make compose-up
 ```
 
-`docker-compose.yml` 会同时启动：
-
-- `app`
-- `redis`
-
-容器内应用会自动连接 `redis:6379`。
-
-停止容器：
+Compose 会覆盖容器内的 HTTP、Redis 和 MySQL 配置：应用固定监听 `8080`，并连接 compose 里的 `redis` 与 `mysql`。MySQL 首次初始化时执行 `docs/sql/*.sql`。
 
 ```bash
 make compose-down
@@ -126,77 +91,54 @@ make deps
 make run
 make format
 make test
+make test-race
+make lint
 make build
 make swag-v1
 make compose-up
 make compose-down
-make ls-deps
-make upgrade-deps
 ```
 
-## 模板使用方式
-
-当前模块名已经是：
-
-```text
-echo-template
-```
-
-如果你基于这个模板创建新项目，可以执行：
+## 模板改名
 
 ```bash
 ./scripts/bootstrap-template.sh github.com/your-org/your-app your-app
 ```
 
-它会做两件事：
-
-1. 更新 `go.mod` 的 module 名
-2. 替换项目里旧的模块引用
-
-## 新增模块约定
-
-建议每个模块按下面的方式组织：
+## 新增模块
 
 ```text
-internal/modules/<name>/
-├── <name>.module.go
-├── <name>.router.go
-└── <name>.controller.go
+internal/modules/order/
+├── order.module.go
+├── order.router.go
+├── order.controller.go
+└── order.service.go
 ```
 
-然后把模块注册到：
+在 `internal/modules/modules.go` 注册。业务错误返回 `*errors.APIError`，不要在控制器里手写另一套 `{code,msg}`。
 
-- `internal/modules/modules.go`
+缓存依赖 `cache.Cache`。数据库依赖 `gorm.Client`，并先判断 `Enabled()`；不要在数据库关闭时把连接错误伪装成 500。
 
-## Redis 使用约定
+事务统一用 `repo.WithTx(ctx, func(ctx context.Context) error { ... })`：事务放在 `ctx` 里传递，仓储方法只接收 `ctx`，不要把 `*gorm.DB` 传进 service。并发写入触发唯一键冲突时，用 `gorm.IsDuplicateKey` 转成 `409 / 40900`。
 
-Redis 相关能力拆成两层：
+## 用户模块接口
 
-- `pkg/redis`：管理连接、健康检查、关闭
-- `pkg/cache`：对业务暴露更窄的缓存接口
+前缀均为 `/api/v1/user`：
 
-建议业务模块依赖 `cache.Cache`，而不是直接在 controller 或 service 里操作底层 `*redis.Client`。
+- `GET /getUserInfo?id=`
+- `GET /getUserList`
+- `POST /createUser`
+- `POST /updateUserInfo`
+- `POST /updateUserStatus`
+- `POST /resetUserPassword`
+- `POST /deleteUser`
 
-当前环境变量如下：
+软删除后的用户名和登录账号可以再次使用。唯一约束建在生成列上，只约束未删除记录。密码使用 bcrypt，额外保存一份随机盐。
 
-```env
-REDIS_ENABLED=false
-REDIS_ADDR=localhost:6379
-REDIS_PASSWORD=
-REDIS_DB=0
-REDIS_DIAL_TIMEOUT=3s
-REDIS_READ_TIMEOUT=2s
-REDIS_WRITE_TIMEOUT=2s
-REDIS_HOST_PORT=6379
-```
+## 刻意不包含
 
-## 当前模板刻意不包含
+- 登录、JWT、OAuth2
+- 启动时自动迁移
+- 消息队列和对象存储
 
-- 用户系统
-- OAuth2 登录
-- JWT 鉴权
-- MySQL
-- 自动迁移
-- CRUD 示例业务
-
-这些能力建议按你的实际项目再加，模板本身保持干净。
+这些等具体项目的边界确定后再加。

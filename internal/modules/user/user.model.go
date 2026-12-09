@@ -22,8 +22,8 @@ const (
 type User struct {
 	model.BaseModel
 
-	UserNo      string     `gorm:"column:user_no;size:32;not null;uniqueIndex" json:"userNo"`
-	Username    string     `gorm:"size:64;not null;uniqueIndex" json:"username"`
+	UserNo      string     `gorm:"column:user_no;size:32;not null;index" json:"userNo"`
+	Username    string     `gorm:"size:64;not null;index" json:"username"`
 	Nickname    string     `gorm:"size:64;not null;default:''" json:"nickname"`
 	RealName    string     `gorm:"column:real_name;size:64;not null;default:''" json:"realName"`
 	AvatarURL   string     `gorm:"column:avatar_url;size:255;not null;default:''" json:"avatarUrl"`
@@ -46,8 +46,8 @@ type UserAuth struct {
 	model.BaseModel
 
 	UserID       uint       `gorm:"column:user_id;not null;index" json:"userId"`
-	AuthType     int8       `gorm:"column:auth_type;not null;uniqueIndex:uk_user_auths_type_key" json:"authType"`
-	AuthKey      string     `gorm:"column:auth_key;size:128;not null;default:'';uniqueIndex:uk_user_auths_type_key" json:"authKey"`
+	AuthType     int8       `gorm:"column:auth_type;not null;index:idx_user_auths_type_key" json:"authType"`
+	AuthKey      string     `gorm:"column:auth_key;size:128;not null;default:'';index:idx_user_auths_type_key" json:"authKey"`
 	PasswordHash string     `gorm:"column:password_hash;size:255;not null;default:''" json:"-"`
 	PasswordSalt string     `gorm:"column:password_salt;size:64;not null;default:''" json:"-"`
 	IsPrimary    bool       `gorm:"column:is_primary;not null;default:false" json:"isPrimary"`

@@ -21,3 +21,9 @@ type GormItem struct {
 func (GormItem) TableName() string {
 	return "items"
 }
+
+// CreateGormItemRequest 是创建示例记录的请求体。
+type CreateGormItemRequest struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}

@@ -1,10 +1,11 @@
 package user
 
 import (
-	"echo-template/pkg/response"
+	"net/http"
 	"strconv"
 
 	appErrors "echo-template/pkg/errors"
+	"echo-template/pkg/response"
 
 	"github.com/labstack/echo/v5"
 )
@@ -18,6 +19,13 @@ func NewController(service *Service) *Controller {
 	return &Controller{service: service}
 }
 
+// GetUserInfo godoc
+// @Summary      Get user
+// @Tags         User
+// @Produce      json
+// @Param        id query int true "User ID"
+// @Success      200 {object} response.APIResponse
+// @Router       /user/getUserInfo [get]
 func (c *Controller) GetUserInfo(ctx *echo.Context) error {
 	id, err := parseUintParam(ctx.QueryParam("id"))
 	if err != nil {
@@ -32,6 +40,16 @@ func (c *Controller) GetUserInfo(ctx *echo.Context) error {
 	return response.Success(ctx, data)
 }
 
+// GetUserList godoc
+// @Summary      List users
+// @Tags         User
+// @Produce      json
+// @Param        page query int false "Page number"
+// @Param        pageSize query int false "Page size"
+// @Param        keyword query string false "username, nickname, mobile, or email"
+// @Param        status query int false "1 active, 2 disabled, 3 deleted"
+// @Success      200 {object} response.APIResponse
+// @Router       /user/getUserList [get]
 func (c *Controller) GetUserList(ctx *echo.Context) error {
 	page, err := parseOptionalInt(ctx.QueryParam("page"), 1)
 	if err != nil {
@@ -44,9 +62,9 @@ func (c *Controller) GetUserList(ctx *echo.Context) error {
 
 	var status int8
 	if rawStatus := ctx.QueryParam("status"); rawStatus != "" {
-		value, err := strconv.Atoi(rawStatus)
+		value, err := strconv.ParseInt(rawStatus, 10, 8)
 		if err != nil {
-			return appErrors.NewAPIError(400, 40000, "status is invalid")
+			return appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "status is invalid")
 		}
 		status = int8(value)
 	}
@@ -64,6 +82,14 @@ func (c *Controller) GetUserList(ctx *echo.Context) error {
 	return response.Success(ctx, data)
 }
 
+// CreateUser godoc
+// @Summary      Create user
+// @Tags         User
+// @Accept       json
+// @Produce      json
+// @Param        request body CreateUserRequest true "user"
+// @Success      200 {object} response.APIResponse
+// @Router       /user/createUser [post]
 func (c *Controller) CreateUser(ctx *echo.Context) error {
 	var req CreateUserRequest
 	if err := ctx.Bind(&req); err != nil {
@@ -78,6 +104,14 @@ func (c *Controller) CreateUser(ctx *echo.Context) error {
 	return response.Success(ctx, data)
 }
 
+// UpdateUserInfo godoc
+// @Summary      Update user profile
+// @Tags         User
+// @Accept       json
+// @Produce      json
+// @Param        request body UpdateUserInfoRequest true "user"
+// @Success      200 {object} response.APIResponse
+// @Router       /user/updateUserInfo [post]
 func (c *Controller) UpdateUserInfo(ctx *echo.Context) error {
 	var req UpdateUserInfoRequest
 	if err := ctx.Bind(&req); err != nil {
@@ -91,6 +125,14 @@ func (c *Controller) UpdateUserInfo(ctx *echo.Context) error {
 	return response.Success(ctx, true)
 }
 
+// UpdateUserStatus godoc
+// @Summary      Update user status
+// @Tags         User
+// @Accept       json
+// @Produce      json
+// @Param        request body UpdateUserStatusRequest true "status"
+// @Success      200 {object} response.APIResponse
+// @Router       /user/updateUserStatus [post]
 func (c *Controller) UpdateUserStatus(ctx *echo.Context) error {
 	var req UpdateUserStatusRequest
 	if err := ctx.Bind(&req); err != nil {
@@ -104,6 +146,14 @@ func (c *Controller) UpdateUserStatus(ctx *echo.Context) error {
 	return response.Success(ctx, true)
 }
 
+// ResetUserPassword godoc
+// @Summary      Reset user password
+// @Tags         User
+// @Accept       json
+// @Produce      json
+// @Param        request body ResetUserPasswordRequest true "password"
+// @Success      200 {object} response.APIResponse
+// @Router       /user/resetUserPassword [post]
 func (c *Controller) ResetUserPassword(ctx *echo.Context) error {
 	var req ResetUserPasswordRequest
 	if err := ctx.Bind(&req); err != nil {
@@ -117,6 +167,14 @@ func (c *Controller) ResetUserPassword(ctx *echo.Context) error {
 	return response.Success(ctx, true)
 }
 
+// DeleteUser godoc
+// @Summary      Soft delete user
+// @Tags         User
+// @Accept       json
+// @Produce      json
+// @Param        request body DeleteUserRequest true "user id"
+// @Success      200 {object} response.APIResponse
+// @Router       /user/deleteUser [post]
 func (c *Controller) DeleteUser(ctx *echo.Context) error {
 	var req DeleteUserRequest
 	if err := ctx.Bind(&req); err != nil {
@@ -132,12 +190,12 @@ func (c *Controller) DeleteUser(ctx *echo.Context) error {
 
 func parseUintParam(value string) (uint, error) {
 	if value == "" {
-		return 0, appErrors.NewAPIError(400, 40000, "id is required")
+		return 0, appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "id is required")
 	}
 
 	id, err := strconv.ParseUint(value, 10, 64)
 	if err != nil {
-		return 0, appErrors.NewAPIError(400, 40000, "id is invalid")
+		return 0, appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "id is invalid")
 	}
 
 	return uint(id), nil
@@ -150,7 +208,7 @@ func parseOptionalInt(value string, defaultValue int) (int, error) {
 
 	parsed, err := strconv.Atoi(value)
 	if err != nil {
-		return 0, appErrors.NewAPIError(400, 40000, "pagination parameter is invalid")
+		return 0, appErrors.NewAPIError(http.StatusBadRequest, response.CodeBadRequest, "pagination parameter is invalid")
 	}
 
 	return parsed, nil

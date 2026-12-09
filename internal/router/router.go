@@ -2,14 +2,12 @@
 //
 // @title       echo-template API
 // @version     1.0
-// @description Minimal Echo + Fx API template.
+// @description Echo + Fx API template with optional Redis, GORM, and a user module example.
 // @BasePath    /api/v1
 // @schemes     http https
 package router
 
 import (
-	"time"
-
 	"echo-template/config"
 	_ "echo-template/docs"
 	customMw "echo-template/internal/middleware"
@@ -29,26 +27,33 @@ func NewRouter(
 	e.Use(echomw.CORSWithConfig(echomw.CORSConfig{
 		AllowOrigins:     cfg.HTTP().AllowOriginsList(),
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Length", "Content-Type", "X-Request-ID"},
+		AllowHeaders:     []string{"Origin", "Content-Length", "Content-Type", "Authorization", "X-Request-ID"},
 		AllowCredentials: true,
 	}))
 	e.Use(echomw.RequestLoggerWithConfig(echomw.RequestLoggerConfig{
-		LogURI:    true,
-		LogStatus: true,
-		LogMethod: true,
+		LogURI:       true,
+		LogStatus:    true,
+		LogMethod:    true,
+		LogRequestID: true,
+		LogLatency:   true,
 		LogValuesFunc: func(c *echo.Context, v echomw.RequestLoggerValues) error {
-			log.Infow("request",
+			fields := []any{
+				"request_id", v.RequestID,
 				"method", v.Method,
 				"uri", v.URI,
 				"status", v.Status,
 				"latency", v.Latency,
-			)
+			}
+			if v.Error != nil {
+				fields = append(fields, "error", v.Error.Error())
+			}
+			log.Infow("request", fields...)
 			return nil
 		},
 	}))
 	e.Use(echomw.Recover())
 	e.Use(echomw.ContextTimeoutWithConfig(echomw.ContextTimeoutConfig{
-		Timeout: 5 * time.Second,
+		Timeout: cfg.HTTP().RequestTimeout,
 	}))
 
 	e.HTTPErrorHandler = customMw.ErrorHandler(log)

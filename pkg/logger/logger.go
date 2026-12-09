@@ -1,10 +1,12 @@
 package logger
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/DeRuina/timberjack"
@@ -30,6 +32,8 @@ type Logger interface {
 
 	Infow(msg string, keysAndValues ...any)
 	Errorw(msg string, keysAndValues ...any)
+
+	Sync() error
 }
 
 // loggerImpl -.
@@ -171,4 +175,26 @@ func (l *loggerImpl) Infow(msg string, keysAndValues ...any) {
 // Errorw -.
 func (l *loggerImpl) Errorw(msg string, keysAndValues ...any) {
 	l.sugar.Errorw(msg, keysAndValues...)
+}
+
+func (l *loggerImpl) Sync() error {
+	err := l.logger.Sync()
+	if err == nil || isIgnorableSyncError(err) {
+		return nil
+	}
+	return err
+}
+
+func isIgnorableSyncError(err error) bool {
+	var pathErr *os.PathError
+	if errors.As(err, &pathErr) {
+		err = pathErr.Err
+	}
+	if errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.ENOTTY) || errors.Is(err, syscall.EBADF) {
+		return true
+	}
+	message := err.Error()
+	return strings.Contains(message, "invalid argument") ||
+		strings.Contains(message, "inappropriate ioctl") ||
+		strings.Contains(message, "bad file descriptor")
 }

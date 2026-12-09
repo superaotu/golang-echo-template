@@ -2,11 +2,16 @@ package test
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"echo-template/pkg/cache"
+	appErrors "echo-template/pkg/errors"
 	pkgdb "echo-template/pkg/gorm"
+
+	"gorm.io/gorm"
 )
 
 // Service 是测试模块的业务逻辑层。
@@ -23,56 +28,50 @@ func NewService(cache cache.Cache, db pkgdb.Client) *Service {
 
 // GetItem 根据 ID 获取数据（演示缓存用法）。
 func (s *Service) GetItem(ctx context.Context, id int) (*Item, error) {
-	// 尝试从缓存获取
 	cacheKey := fmt.Sprintf("test:item:%d", id)
-	if val, err := s.cache.Get(ctx, cacheKey); err == nil {
-		// 模拟反序列化
-		return &Item{ID: id, Name: val, Description: "from cache"}, nil
+	if raw, err := s.cache.Get(ctx, cacheKey); err == nil {
+		var item Item
+		if json.Unmarshal([]byte(raw), &item) == nil {
+			return &item, nil
+		}
 	}
 
-	// 模拟数据库查询
 	item := &Item{
 		ID:          id,
 		Name:        fmt.Sprintf("Item-%d", id),
 		Description: "a sample item from database",
 	}
-
-	// 写入缓存（5分钟过期）
-	_ = s.cache.Set(ctx, cacheKey, item.Name, 5*time.Minute)
+	if payload, err := json.Marshal(item); err == nil {
+		_ = s.cache.Set(ctx, cacheKey, string(payload), 5*time.Minute)
+	}
 
 	return item, nil
 }
 
 // ListItems 返回测试数据列表。
 func (s *Service) ListItems(ctx context.Context) ([]Item, error) {
-	// 尝试从缓存获取列表
-	if val, err := s.cache.Get(ctx, "test:items"); err == nil {
-		_ = val
-		return nil, nil // 演示简化，实际应反序列化 JSON
+	const cacheKey = "test:items"
+	if raw, err := s.cache.Get(ctx, cacheKey); err == nil {
+		var items []Item
+		if json.Unmarshal([]byte(raw), &items) == nil {
+			return items, nil
+		}
 	}
 
-	// 模拟数据库查询
 	items := []Item{
 		{ID: 1, Name: "Item-1", Description: "first item"},
 		{ID: 2, Name: "Item-2", Description: "second item"},
 	}
-
-	// 写入缓存
-	_ = s.cache.Set(ctx, "test:items", "cached", 5*time.Minute)
+	if payload, err := json.Marshal(items); err == nil {
+		_ = s.cache.Set(ctx, cacheKey, string(payload), 5*time.Minute)
+	}
 
 	return items, nil
 }
 
-// ---------------------------------------------------------------------------
-// GORM 数据库操作示例
-// 以下方法演示如何在业务模块中使用 GORM Client 查询数据库。
-// 当 DB_ENABLED=false 时 db.Native() 返回 nil，此时使用回退数据。
-// ---------------------------------------------------------------------------
-
 // GetGormItem 从数据库查询单条记录。
 // 演示 GORM First 用法及 disabled 时的优雅降级。
 func (s *Service) GetGormItem(ctx context.Context, id uint) (*GormItem, error) {
-	// 当数据库未启用时，返回模拟数据
 	if s.db.Native() == nil {
 		return &GormItem{
 			Name:        fmt.Sprintf("GormItem-%d (mock)", id),
@@ -82,6 +81,9 @@ func (s *Service) GetGormItem(ctx context.Context, id uint) (*GormItem, error) {
 
 	var item GormItem
 	if err := s.db.Native().WithContext(ctx).First(&item, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, appErrors.ErrNotFound
+		}
 		return nil, fmt.Errorf("get gorm item failed: %w", err)
 	}
 
@@ -91,7 +93,6 @@ func (s *Service) GetGormItem(ctx context.Context, id uint) (*GormItem, error) {
 // ListGormItems 从数据库查询所有记录。
 // 演示 GORM Find 用法及 disabled 时的优雅降级。
 func (s *Service) ListGormItems(ctx context.Context) ([]GormItem, error) {
-	// 当数据库未启用时，返回模拟数据
 	if s.db.Native() == nil {
 		return []GormItem{
 			{Name: "Mock-1", Description: "DB disabled, using mock data"},
@@ -111,14 +112,13 @@ func (s *Service) ListGormItems(ctx context.Context) ([]GormItem, error) {
 // 演示 GORM Create 用法。
 func (s *Service) CreateGormItem(ctx context.Context, name, desc string) (*GormItem, error) {
 	if s.db.Native() == nil {
-		return nil, fmt.Errorf("database is disabled, cannot create item")
+		return nil, appErrors.ErrDatabaseDisabled
 	}
 
 	item := GormItem{
 		Name:        name,
 		Description: desc,
 	}
-
 	if err := s.db.Native().WithContext(ctx).Create(&item).Error; err != nil {
 		return nil, fmt.Errorf("create gorm item failed: %w", err)
 	}

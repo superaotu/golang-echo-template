@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -17,6 +18,7 @@ type (
 		HTTP() HTTP
 		Log() Log
 		Swagger() Swagger
+		Health() Health
 	}
 
 	// configImpl -.
@@ -25,6 +27,7 @@ type (
 		HTTPData    HTTP
 		LogData     Log
 		SwaggerData Swagger
+		HealthData  Health
 	}
 
 	// App -.
@@ -36,8 +39,14 @@ type (
 
 	// HTTP -.
 	HTTP struct {
-		Port         string `env:"HTTP_PORT,required"`
-		AllowOrigins string `env:"HTTP_ALLOW_ORIGINS" envDefault:"http://localhost:3000,http://localhost:8080"`
+		Port              string        `env:"HTTP_PORT,required"`
+		AllowOrigins      string        `env:"HTTP_ALLOW_ORIGINS" envDefault:"http://localhost:3000,http://localhost:8080"`
+		ReadTimeout       time.Duration `env:"HTTP_READ_TIMEOUT" envDefault:"15s"`
+		ReadHeaderTimeout time.Duration `env:"HTTP_READ_HEADER_TIMEOUT" envDefault:"5s"`
+		WriteTimeout      time.Duration `env:"HTTP_WRITE_TIMEOUT" envDefault:"15s"`
+		IdleTimeout       time.Duration `env:"HTTP_IDLE_TIMEOUT" envDefault:"60s"`
+		RequestTimeout    time.Duration `env:"HTTP_REQUEST_TIMEOUT" envDefault:"15s"`
+		ShutdownTimeout   time.Duration `env:"HTTP_SHUTDOWN_TIMEOUT" envDefault:"10s"`
 	}
 
 	// Log -.
@@ -49,6 +58,12 @@ type (
 	// Swagger -.
 	Swagger struct {
 		Enabled bool `env:"SWAGGER_ENABLED" envDefault:"false"`
+	}
+
+	// Health -.
+	Health struct {
+		// RequireDependencies 为 true 时，依赖被显式关闭会让 /ready 返回未就绪。
+		RequireDependencies bool `env:"READY_REQUIRE_DEPENDENCIES" envDefault:"false"`
 	}
 )
 
@@ -86,3 +101,4 @@ func (c *configImpl) App() App         { return c.AppData }
 func (c *configImpl) HTTP() HTTP       { return c.HTTPData }
 func (c *configImpl) Log() Log         { return c.LogData }
 func (c *configImpl) Swagger() Swagger { return c.SwaggerData }
+func (c *configImpl) Health() Health   { return c.HealthData }

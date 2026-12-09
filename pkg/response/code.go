@@ -14,6 +14,9 @@ const (
 	// CodeBadRequest 表示请求参数错误。
 	CodeBadRequest Code = 40000
 
+	// CodePasswordInvalid 表示密码不符合策略。
+	CodePasswordInvalid Code = 40003
+
 	// CodeUnauthorized 表示未登录或认证失败。
 	CodeUnauthorized Code = 40100
 
@@ -28,4 +31,10 @@ const (
 
 	// CodeInternalError 表示服务端内部错误。
 	CodeInternalError Code = 50000
+
+	// CodeTimeout 表示请求处理超时。
+	CodeTimeout Code = 50400
+
+	// CodeServiceUnavailable 表示依赖未启用或暂时不可用。
+	CodeServiceUnavailable Code = 50300
 )

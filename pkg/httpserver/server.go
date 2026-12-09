@@ -9,10 +9,12 @@ import (
 )
 
 const (
-	_defaultAddr            = ":8080"
-	_defaultReadTimeout     = 5 * time.Second
-	_defaultWriteTimeout    = 5 * time.Second
-	_defaultShutdownTimeout = 8 * time.Second
+	_defaultAddr              = ":8080"
+	_defaultReadTimeout       = 5 * time.Second
+	_defaultReadHeaderTimeout = 5 * time.Second
+	_defaultWriteTimeout      = 5 * time.Second
+	_defaultIdleTimeout       = 60 * time.Second
+	_defaultShutdownTimeout   = 8 * time.Second
 )
 
 // Server -.
@@ -26,19 +28,23 @@ type Server interface {
 type serverImpl struct {
 	srv *http.Server
 
-	Address         string
-	readTimeout     time.Duration
-	writeTimeout    time.Duration
-	shutdownTimeout time.Duration
+	Address           string
+	readTimeout       time.Duration
+	readHeaderTimeout time.Duration
+	writeTimeout      time.Duration
+	idleTimeout       time.Duration
+	shutdownTimeout   time.Duration
 }
 
 // New -.
 func New(handler *echo.Echo, opts ...Option) Server {
 	s := &serverImpl{
-		Address:         _defaultAddr,
-		readTimeout:     _defaultReadTimeout,
-		writeTimeout:    _defaultWriteTimeout,
-		shutdownTimeout: _defaultShutdownTimeout,
+		Address:           _defaultAddr,
+		readTimeout:       _defaultReadTimeout,
+		readHeaderTimeout: _defaultReadHeaderTimeout,
+		writeTimeout:      _defaultWriteTimeout,
+		idleTimeout:       _defaultIdleTimeout,
+		shutdownTimeout:   _defaultShutdownTimeout,
 	}
 
 	// Custom options
@@ -47,11 +53,13 @@ func New(handler *echo.Echo, opts ...Option) Server {
 	}
 
 	s.srv = &http.Server{
-		Addr:           s.Address,
-		Handler:        handler,
-		ReadTimeout:    s.readTimeout,
-		WriteTimeout:   s.writeTimeout,
-		MaxHeaderBytes: 1 << 20,
+		Addr:              s.Address,
+		Handler:           handler,
+		ReadTimeout:       s.readTimeout,
+		ReadHeaderTimeout: s.readHeaderTimeout,
+		WriteTimeout:      s.writeTimeout,
+		IdleTimeout:       s.idleTimeout,
+		MaxHeaderBytes:    1 << 20,
 	}
 
 	return s

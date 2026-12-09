@@ -12,23 +12,104 @@ definitions:
     enum:
     - 0
     - 40000
+    - 40003
     - 40100
     - 40300
     - 40400
     - 40900
     - 50000
+    - 50400
+    - 50300
     type: integer
     x-enum-varnames:
     - CodeSuccess
     - CodeBadRequest
+    - CodePasswordInvalid
     - CodeUnauthorized
     - CodeForbidden
     - CodeNotFound
     - CodeConflict
     - CodeInternalError
+    - CodeTimeout
+    - CodeServiceUnavailable
+  test.CreateGormItemRequest:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+    type: object
+  user.CreateUserRequest:
+    properties:
+      avatarUrl:
+        type: string
+      bio:
+        type: string
+      birthday:
+        type: string
+      email:
+        type: string
+      gender:
+        type: integer
+      mobile:
+        type: string
+      nickname:
+        type: string
+      password:
+        type: string
+      realName:
+        type: string
+      remark:
+        type: string
+      username:
+        type: string
+    type: object
+  user.DeleteUserRequest:
+    properties:
+      id:
+        type: integer
+    type: object
+  user.ResetUserPasswordRequest:
+    properties:
+      id:
+        type: integer
+      password:
+        type: string
+    type: object
+  user.UpdateUserInfoRequest:
+    properties:
+      avatarUrl:
+        type: string
+      bio:
+        type: string
+      birthday:
+        type: string
+      email:
+        type: string
+      gender:
+        type: integer
+      id:
+        type: integer
+      mobile:
+        type: string
+      nickname:
+        type: string
+      realName:
+        type: string
+      remark:
+        type: string
+    type: object
+  user.UpdateUserStatusRequest:
+    properties:
+      id:
+        type: integer
+      status:
+        type: integer
+    type: object
 info:
   contact: {}
-  description: Minimal Echo + Fx API template.
+  description: Echo + Fx API template with optional Redis, GORM, and a user module
+    example.
   title: echo-template API
   version: "1.0"
 paths:
@@ -45,6 +126,243 @@ paths:
       summary: Test endpoint
       tags:
       - Test
+  /test/{id}:
+    get:
+      description: Returns an item and demonstrates the cache abstraction.
+      parameters:
+      - description: Item ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Get item by ID
+      tags:
+      - Test
+  /test/gorm:
+    get:
+      description: Demonstrates a GORM list query. Returns mock data when DB_ENABLED=false.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: List all GORM items
+      tags:
+      - Test
+    post:
+      consumes:
+      - application/json
+      description: Demonstrates a GORM insert. Returns 503 when the database is disabled.
+      parameters:
+      - description: item
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/test.CreateGormItemRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Create a GORM item
+      tags:
+      - Test
+  /test/gorm/{id}:
+    get:
+      description: Demonstrates a GORM query. Returns mock data when DB_ENABLED=false.
+      parameters:
+      - description: Item ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Get GORM item by ID
+      tags:
+      - Test
+  /test/list:
+    get:
+      description: Returns a list of items. Cached values are JSON, not a placeholder.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: List all items
+      tags:
+      - Test
+  /user/createUser:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: user
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/user.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Create user
+      tags:
+      - User
+  /user/deleteUser:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: user id
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/user.DeleteUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Soft delete user
+      tags:
+      - User
+  /user/getUserInfo:
+    get:
+      parameters:
+      - description: User ID
+        in: query
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Get user
+      tags:
+      - User
+  /user/getUserList:
+    get:
+      parameters:
+      - description: Page number
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        type: integer
+      - description: username, nickname, mobile, or email
+        in: query
+        name: keyword
+        type: string
+      - description: 1 active, 2 disabled, 3 deleted
+        in: query
+        name: status
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: List users
+      tags:
+      - User
+  /user/resetUserPassword:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/user.ResetUserPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Reset user password
+      tags:
+      - User
+  /user/updateUserInfo:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: user
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/user.UpdateUserInfoRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Update user profile
+      tags:
+      - User
+  /user/updateUserStatus:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: status
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/user.UpdateUserStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Update user status
+      tags:
+      - User
 schemes:
 - http
 - https

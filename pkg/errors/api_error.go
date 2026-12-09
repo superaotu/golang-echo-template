@@ -1,6 +1,7 @@
 package errors
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,10 +16,10 @@ import (
 // HTTPStatus 用于 HTTP 层返回状态码，
 // Code 用于响应体中的业务码。
 type APIError struct {
-	HTTPStatus int           `json:"-"`
-	Code       response.Code `json:"code"`
-	Message    string        `json:"message"`
-	Err        error         `json:"-"`
+	HTTPStatus int
+	Code       response.Code
+	Message    string
+	Err        error
 }
 
 // Error 实现 error 接口。
@@ -44,12 +45,15 @@ func NewAPIError(httpStatus int, code response.Code, message string) *APIError {
 }
 
 // WrapAPIError 为业务错误包上一层底层错误。
+// 始终返回副本，避免调用方改写 ErrBadRequest 这类共享哨兵。
 func WrapAPIError(base *APIError, err error) *APIError {
-	if err == nil {
-		return base
+	if base == nil {
+		base = ErrInternalServerError
 	}
-	base.Err = err
-	return base
+
+	cloned := *base
+	cloned.Err = err
+	return &cloned
 }
 
 // FromError 将任意错误转换为统一业务错误。
@@ -72,6 +76,11 @@ func FromError(err error) *APIError {
 		return NewAPIError(status, codeFromHTTPStatus(status), http.StatusText(status))
 	}
 
+	// 上下文超时（如数据库/下游调用超时）应返回 504 而不是 500。
+	if errors.Is(err, context.DeadlineExceeded) {
+		return NewAPIError(http.StatusGatewayTimeout, response.CodeTimeout, "Request Timeout")
+	}
+
 	return WrapAPIError(
 		NewAPIError(http.StatusInternalServerError, response.CodeInternalError, "Internal Server Error"),
 		err,
@@ -91,6 +100,10 @@ func codeFromHTTPStatus(status int) response.Code {
 		return response.CodeNotFound
 	case http.StatusConflict:
 		return response.CodeConflict
+	case http.StatusServiceUnavailable:
+		return response.CodeServiceUnavailable
+	case http.StatusGatewayTimeout:
+		return response.CodeTimeout
 	default:
 		if status >= http.StatusInternalServerError {
 			return response.CodeInternalError
@@ -117,4 +130,7 @@ var (
 
 	// ErrInternalServerError 表示服务内部错误。
 	ErrInternalServerError = NewAPIError(http.StatusInternalServerError, response.CodeInternalError, "Internal Server Error")
+
+	// ErrDatabaseDisabled 表示请求需要数据库，但 DB_ENABLED=false。
+	ErrDatabaseDisabled = NewAPIError(http.StatusServiceUnavailable, response.CodeServiceUnavailable, "database is disabled")
 )

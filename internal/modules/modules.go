@@ -1,6 +1,7 @@
 package modules
 
 import (
+	healthmodule "echo-template/internal/modules/health"
 	testmodule "echo-template/internal/modules/test"
 	usermodule "echo-template/internal/modules/user"
 	"echo-template/pkg/cache"
@@ -16,6 +17,7 @@ var InfraModules = fx.Options(
 	pkgredis.Module,
 	pkgdb.Module,
 	cache.Module,
+	healthmodule.Module,
 )
 
 // BusinessModules 汇聚业务模块。

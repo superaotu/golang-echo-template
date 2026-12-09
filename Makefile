@@ -17,8 +17,8 @@ help: ## Display this help screen
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z0-9_-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
 
 ##@ Docker
-compose-up: ## Start the app container
-	$(BASE_STACK) up --build -d app
+compose-up: ## Start app, redis, and mysql
+	$(BASE_STACK) up --build -d
 .PHONY: compose-up
 
 compose-down: ## Stop docker compose services
@@ -47,13 +47,21 @@ test: ## Run Go tests
 	$(GO_RUN) test -v ./...
 .PHONY: test
 
+test-race: ## Run Go tests with the race detector
+	$(GO_RUN) test -race ./...
+.PHONY: test-race
+
+lint: ## Run golangci-lint (install: https://golangci-lint.run/welcome/install/)
+	golangci-lint run
+.PHONY: lint
+
 build: ## Build the application binary
 	$(GO_RUN) build -o ./bin/app ./cmd/app
 .PHONY: build
 
 ##@ Docs
 swag-v1: ## Generate Swagger docs
-	$(GO_RUN) run github.com/swaggo/swag/cmd/swag@v1.16.6 init -d internal/router,internal/modules/test,pkg/response -g router.go -o docs
+	$(GO_RUN) run github.com/swaggo/swag/cmd/swag@v1.16.6 init -d internal/router,internal/modules,pkg/response -g router.go -o docs
 .PHONY: swag-v1
 
 ##@ Utilities

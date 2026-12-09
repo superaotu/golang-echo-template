@@ -18,12 +18,20 @@ func ErrorHandler(log logger.Logger) echo.HTTPErrorHandler {
 		if apiErr.HTTPStatus >= 500 {
 			log.Errorw(
 				"internal server error",
-				"error", apiErr.Message,
+				"error", apiErr.Error(),
 				"method", c.Request().Method,
 				"path", c.Request().URL.Path,
+				"request_id", c.Response().Header().Get(echo.HeaderXRequestID),
 			)
 		}
 
-		_ = response.Error(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
+		// 响应已提交（超时、客户端断开等）时不再重复写入。
+		if res, unwrapErr := echo.UnwrapResponse(c.Response()); unwrapErr == nil && res.Committed {
+			return
+		}
+
+		if writeErr := response.Error(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message); writeErr != nil {
+			log.Errorw("write error response failed", "error", writeErr.Error())
+		}
 	}
 }

@@ -1,93 +1,34 @@
 version: "2"
 
+# 以“能抓真问题”为基线：默认只开正确性、错误处理、资源泄漏相关 linter。
+# 需要更严格的风格约束（wsl、mnd、funlen 等）时，按项目习惯逐条加回。
 linters:
   default: none
   enable:
-    - wsl_v5
     - asciicheck
     - bodyclose
     - copyloopvar
-    - cyclop
-    - dogsled
-    - dupl
     - durationcheck
-    - err113
     - errcheck
     - errorlint
-    - exhaustive
-    - forbidigo
-    - funlen
-    - gochecknoglobals
-    - gochecknoinits
-    - gocognit
-    - goconst
-    - gocritic
-    - gocyclo
-    - godot
-    - godox
-    - gomodguard
-    - goprintffuncname
-    - gosec
     - govet
     - ineffassign
-    - makezero
     - misspell
-    - mnd
-    - nakedret
-    - nestif
-    - nlreturn
     - noctx
     - nolintlint
-    - paralleltest
-    - predeclared
-    - revive
     - rowserrcheck
     - sqlclosecheck
     - staticcheck
-    - thelper
-    - tparallel
     - unconvert
     - unparam
     - unused
-    - whitespace
   settings:
-    wsl_v5:
-      allow-first-in-block: true
-      allow-whole-block: false
-      branch-max-lines: 2
-    dupl:
-      threshold: 100
     errcheck:
       check-type-assertions: true
-      check-blank: true
+      # 显式 `_ =` 视为有意忽略，不再报错。
+      check-blank: false
     errorlint:
       errorf: true
-    exhaustive:
-      default-signifies-exhaustive: false
-    funlen:
-      lines: 65
-      statements: 40
-    gocognit:
-      min-complexity: 15
-    goconst:
-      min-len: 2
-      min-occurrences: 2
-    gocritic:
-      disabled-checks:
-        - dupImport
-        - unnecessaryBlock
-      enabled-tags:
-        - diagnostic
-        - experimental
-        - opinionated
-        - performance
-        - style
-    gocyclo:
-      min-complexity: 10
-    misspell:
-      locale: US
-    nestif:
-      min-complexity: 4
     nolintlint:
       require-explanation: true
       require-specific: true
@@ -98,14 +39,6 @@ linters:
       - common-false-positives
       - legacy
       - std-error-handling
-    rules:
-      - linters:
-          - godot
-          - paralleltest
-        path: integration-test
-      - linters:
-          - godot
-        path: internal/controller/http
     paths:
       - bin/
       - third_party$
@@ -114,13 +47,7 @@ linters:
 
 formatters:
   enable:
-    - gci
     - gofmt
-    - gofumpt
-    - goimports
-  settings:
-    gofumpt:
-      extra-rules: true
   exclusions:
     generated: lax
     paths:

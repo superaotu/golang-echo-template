@@ -1,272 +1,117 @@
 # echo-template 使用教程
 
-这份文档面向“把模板拿来就开始开发”的场景来写。
+## 1. 模板里有什么
 
-## 1. 这个模板现在有什么
+- Echo HTTP 服务和 Fx 装配
+- 统一响应 `{code,data,msg}`，业务码见 `pkg/response/code.go`
+- 可选 Redis：`pkg/redis` 管连接，`pkg/cache` 给业务用
+- 可选 GORM：`pkg/gorm`，驱动由 `DB_DRIVER` 决定
+- `test` 模块演示缓存和数据库降级
+- `user` 模块演示真实的分层、事务和软删除
+- `/health` 只表示进程活着，`/ready` 会检查已启用的数据库和 Redis；`READY_REQUIRE_DEPENDENCIES=true` 时依赖被关闭会判定为未就绪
 
-当前模板只保留了最基础的后端骨架：
-
-- Echo HTTP 服务
-- Fx 依赖装配
-- 一组全局中间件
-- Swagger UI
-- 一个最小模块 `test`
-- 一个测试接口 `GET /api/v1/test`
-- 统一响应结构 `{code,data,msg}`
-
-接口返回：
-
-```json
-{
-  "code": 0,
-  "data": "echo-template is running",
-  "msg": "success"
-}
-```
-
-这样做的目的很简单：让你接手后能从一个干净的起点继续长，而不是先拆一堆别人预置的业务代码。
-
-## 2. 初始化项目
-
-### 2.1 如果你直接使用当前仓库名
-
-什么都不用改，直接往下走。
-
-### 2.2 如果你要把它变成你的新项目
-
-执行：
-
-```bash
-./scripts/bootstrap-template.sh github.com/acme/todo-api todo-api
-```
-
-这个脚本会：
-
-1. 修改 `go.mod` 的 module 名
-2. 替换仓库中的旧模块引用
-
-## 3. 初始化环境变量
-
-```bash
-make init-env
-```
-
-它会在根目录生成 `.env`。
-
-默认配置已经足够跑起来，核心配置如下：
-
-```env
-APP_NAME=echo-template
-APP_VERSION=1.0.0
-APP_ENV=development
-
-HTTP_PORT=8080
-HTTP_ALLOW_ORIGINS=http://localhost:3000,http://localhost:8080
-
-LOG_DIR=/tmp/logs
-LOG_LEVEL=debug
-
-REDIS_ENABLED=false
-REDIS_ADDR=localhost:6379
-REDIS_PASSWORD=
-REDIS_DB=0
-REDIS_DIAL_TIMEOUT=3s
-REDIS_READ_TIMEOUT=2s
-REDIS_WRITE_TIMEOUT=2s
-
-SWAGGER_ENABLED=true
-```
-
-## 4. 本地运行
-
-```bash
-make run
-```
-
-如果你想在本地启用 Redis，把 `.env` 改成：
-
-```env
-REDIS_ENABLED=true
-REDIS_ADDR=localhost:6379
-```
-
-启动后访问：
-
-- API: `http://localhost:8080/api/v1/test`
-- Swagger UI: `http://localhost:8080/swagger/index.html`
-
-## 5. 验证接口
+接口示例：
 
 ```bash
 curl http://localhost:8080/api/v1/test
 ```
 
-预期返回：
-
 ```json
-{
-  "code": 0,
-  "data": "echo-template is running",
-  "msg": "success"
-}
+{"code":0,"data":"echo-template is running","msg":"success"}
 ```
 
-## 6. 使用 Docker 运行
+## 2. 初始化
+
+直接使用当前模块名时，不需要改 `go.mod`。
+
+改成自己的项目时：
+
+```bash
+./scripts/bootstrap-template.sh github.com/acme/todo-api todo-api
+make init-env
+```
+
+`.env.example` 是配置清单。`make init-env` 只在 `.env` 不存在时复制它。
+
+数据库默认关闭。要连本地 MySQL：
+
+```env
+DB_ENABLED=true
+DB_DRIVER=mysql
+DB_DSN=app:app@tcp(127.0.0.1:3306)/app?charset=utf8mb4&parseTime=true&loc=Local
+```
+
+先执行 `docs/sql/user.sql` 和 `docs/sql/items.sql`。`DB_ENABLED=true` 但 `DB_DSN` 为空时，进程会在启动阶段失败。
+
+## 3. 运行和验证
+
+```bash
+make run
+```
+
+- 存活：`http://localhost:8080/health`
+- 就绪：`http://localhost:8080/ready`
+- 示例：`http://localhost:8080/api/v1/test`
+- 文档：`http://localhost:8080/swagger/index.html`
+
+Docker：
 
 ```bash
 make init-env
 make compose-up
 ```
 
-停止：
+容器内端口固定为 `8080`。宿主机端口仍由 `.env` 的 `HTTP_PORT` 决定。Compose 会启动 Redis 和 MySQL，并把应用连过去。
 
-```bash
-make compose-down
-```
-
-当前模板的 `docker-compose.yml` 会启动：
-
-- 应用服务 `app`
-- Redis 服务 `redis`
-
-容器内应用默认连 `redis:6379`，不需要你额外改地址。
-
-## 7. 先看哪些文件
-
-建议按这个顺序读：
+## 4. 先看哪些文件
 
 1. `cmd/app/main.go`
 2. `config/config.go`
 3. `internal/app/app.go`
 4. `internal/router/router.go`
-5. `internal/router/api/router.go`
-6. `internal/modules/modules.go`
-7. `internal/modules/test/`
+5. `internal/modules/modules.go`
+6. `internal/modules/test/`
+7. `internal/modules/user/`
+8. `pkg/errors/`、`pkg/response/`
+9. `pkg/redis/`、`pkg/cache/`、`pkg/gorm/`
 
-如果你要接 Redis，也建议顺手看：
+## 5. 新增一个模块
 
-8. `pkg/redis/`
-9. `pkg/cache/`
+保持和 `user` 一样的拆分：控制器只做绑定和响应，服务层做校验和业务错误，仓储层做数据库。
 
-## 8. 模块怎么加
+模块注册到 `internal/modules/modules.go`。路由挂到注入的 `/api/v1` 分组。
 
-建议保持和当前模板一致的拆分：
-
-```text
-internal/modules/order/
-├── order.module.go
-├── order.router.go
-└── order.controller.go
-```
-
-### 8.1 `order.controller.go`
-
-负责 HTTP 输入输出：
-
-- 读取参数
-- 调用服务
-- 返回响应
-
-### 8.2 `order.router.go`
-
-负责路由注册：
-
-- 路由路径
-- HTTP 方法
-- 绑定控制器方法
-
-### 8.3 `order.module.go`
-
-负责给 Fx 注册构造函数和路由注入：
+错误处理只有一条路径：
 
 ```go
-var Module = fx.Module(
-	"order",
-	fx.Provide(
-		NewController,
-	),
-	fx.Invoke(RegisterRoutes),
-)
-```
-
-### 8.4 在模块汇总里接入
-
-把模块加到：
-
-- `internal/modules/modules.go`
-
-## 9. Redis 怎么接到业务里
-
-模板里把 Redis 拆成了两层：
-
-- `pkg/redis`：只负责连接、Ping、关闭
-- `pkg/cache`：只负责缓存接口和 Redis 实现
-
-这样业务模块尽量只依赖 `cache.Cache`，而不是直接依赖底层客户端。
-
-如果你后面有一个 `order` 模块，需要缓存订单摘要，可以在构造函数里注入：
-
-```go
-type Controller struct {
-	cache cache.Cache
-}
-
-func NewController(cache cache.Cache) *Controller {
-	return &Controller{cache: cache}
+if err != nil {
+    return err
 }
 ```
 
-这样模块更清楚：
+参数错误、冲突和未找到返回 `pkg/errors` 里的 `APIError`。不要再调用 `response.Error` 自己拼一套状态码，否则业务码会和错误中间件分叉。`WrapAPIError` 会复制哨兵错误，可以安全地包上 `ErrBadRequest`。
 
-- 配置在 `config`
-- 连接在 `pkg/redis`
-- 缓存抽象在 `pkg/cache`
-- 业务消费在 `internal/modules/...`
+数据库关闭时，仓储返回 `ErrDatabaseDisabled`，调用方会得到 HTTP 503 和业务码 50300。
 
-## 10. Swagger 怎么更新
+## 6. 缓存和数据库
 
-接口注释写好后执行：
+业务代码依赖 `cache.Cache`。Redis 关闭时这个实现会返回 `ErrCacheUnavailable`，读取方按未命中处理即可。
+
+`test.ListItems` 把完整 JSON 写入缓存。不要缓存一个占位字符串再在命中时返回空列表。
+
+GORM 查询使用 `client.Native()`。连接串不会写进日志。软删除用户的唯一约束在 `docs/sql/user.sql` 的生成列上，模型标签不再声明会把已删除行也算进去的唯一索引。
+
+## 7. Swagger 和测试
+
+改完接口注释后：
 
 ```bash
 make swag-v1
-```
-
-会更新：
-
-- `docs/docs.go`
-- `docs/swagger.json`
-- `docs/swagger.yaml`
-
-## 11. 测试怎么写
-
-模板里已经保留了一个最基础的路由测试示例，你可以照着这个方式为新模块补测试。
-
-运行测试：
-
-```bash
 make test
 ```
 
-## 12. 常用命令
+`user` 仓储测试使用 sqlite，覆盖分页总数和 `LIKE` 转义。`pkg/errors` 覆盖哨兵错误不被修改。
 
-```bash
-make init-env
-make deps
-make run
-make format
-make test
-make build
-make swag-v1
-make compose-up
-make compose-down
-```
+## 8. 什么时候再加鉴权和迁移
 
-## 13. 什么时候再把数据库、鉴权加回来
-
-建议在下面这些时机再逐步接入：
-
-- 需求已经明确需要持久化数据
-- 已经有真正的登录模型和权限边界
-- 已经确定缓存或异步能力是项目必须项
-
-在那之前，保持模板干净，开发体验通常会更好。
+登录、JWT 和自动迁移都还没放进模板。等项目确定账号体系和发布流程后再加，避免模板里同时存在两套半成品方案。
